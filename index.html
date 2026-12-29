@@ -870,6 +870,7 @@
         // ---- EXPORT / SHARE LAPORAN (WA & GAMBAR) ----
         function generateWAReportText() {
             const monthLabel = `${MONTH_NAMES[selectedMonth]} ${selectedYear}`;
+            const currentMonthKey = getMonthKey(selectedYear, selectedMonth);
             const sortedMembers = [...members].sort((a, b) => a.name.localeCompare(b.name));
 
             let kasPaidCount = 0;
@@ -904,6 +905,58 @@
             const saldoKasBersih = totalKasTerkumpul - totalTalanganArisan;
             const totalDanaArisan = (arisanLunasSlots + arisanDitalangiSlots) * nominalArisan;
 
+            // Kumpulkan rekap tunggakan & talangan dari bulan-bulan sebelumnya yang sudah tercatat
+            const prevMonthKeys = Object.keys(allMonthsPayments)
+                .filter(k => k < currentMonthKey)
+                .sort();
+
+            const prevArrearsLines = [];
+            let allTimeKasPaidChecks = 0;
+            let allTimeArisanLunasSlots = 0;
+            let allTimeArisanDitalangiSlots = 0;
+
+            Object.entries(allMonthsPayments).forEach(([k, records]) => {
+                if (!records || typeof records !== 'object') return;
+                const isPrevMonth = k < currentMonthKey;
+                const monthBelumKas = [];
+                const monthDitalangi = [];
+
+                sortedMembers.forEach(m => {
+                    const rec = getMemberRecordFromMap(records, m.id);
+                    const slots = getArisanSlots(m);
+                    const slotSuffix = slots > 1 ? ` (${slots} slot)` : '';
+
+                    if (rec.kasPaid) {
+                        allTimeKasPaidChecks++;
+                    } else if (isPrevMonth) {
+                        monthBelumKas.push(m.name);
+                    }
+
+                    if (rec.arisanStatus === 'lunas') {
+                        allTimeArisanLunasSlots += slots;
+                    } else if (rec.arisanStatus === 'ditalangi') {
+                        allTimeArisanDitalangiSlots += slots;
+                        if (isPrevMonth) {
+                            monthDitalangi.push(`${m.name}${slotSuffix}`);
+                        }
+                    }
+                });
+
+                if (isPrevMonth && (monthBelumKas.length > 0 || monthDitalangi.length > 0)) {
+                    const [y, mIdx] = k.split('-');
+                    const label = `${MONTH_NAMES[parseInt(mIdx, 10) - 1]} ${y}`;
+                    const parts = [];
+                    if (monthBelumKas.length) parts.push(`Belum Kas: ${monthBelumKas.join(', ')}`);
+                    if (monthDitalangi.length) parts.push(`Ditalangi: ${monthDitalangi.join(', ')}`);
+                    prevArrearsLines.push(`• *${label}:* ${parts.join(' | ')}`);
+                }
+            });
+
+            const allTimeKasMasuk = allTimeKasPaidChecks * nominalKas;
+            const allTimeTalangan = allTimeArisanDitalangiSlots * nominalArisan;
+            const allTimeSaldoKasBersih = allTimeKasMasuk - allTimeTalangan;
+            const allTimeDanaArisan = (allTimeArisanLunasSlots + allTimeArisanDitalangiSlots) * nominalArisan;
+
             const lines = [
                 `*REKAP KAS & ARISAN — ${monthLabel.toUpperCase()}*`,
                 `────────────────────`,
@@ -920,6 +973,13 @@
                 ``,
                 `*Arisan Ditalangi Kas (${ditalangiKas.length}):*`,
                 ditalangiKas.length ? ditalangiKas.map((n, i) => `${i + 1}. ${n}`).join('\n') : `- Tidak ada`,
+                ``,
+                `*Catatan Bulan Sebelumnya (${prevMonthKeys.length} bulan):*`,
+                prevArrearsLines.length ? prevArrearsLines.join('\n') : `- Aman, nggak ada tunggakan/talangan tercatat`,
+                ``,
+                `*Hasil Akhir (Semua Bulan):*`,
+                `• Saldo Kas Bersih: ${formatRupiah(allTimeSaldoKasBersih)}`,
+                `• Total Dana Arisan: ${formatRupiah(allTimeDanaArisan)}`,
                 ``,
                 `_Update otomatis via KasKita_`
             ];
