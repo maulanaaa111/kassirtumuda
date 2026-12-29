@@ -370,13 +370,45 @@
         let db = null;
         let auth = null;
         let currentUser = null;
+        let isLocalMode = false;
         let appId = typeof __app_id !== 'undefined' ? __app_id : 'kaskita-default-app';
         let unsubscribePayments = null;
 
-        // ---- HELPER FUNCTIONS ----
-        function getMonthKey(year, monthIndex) {
-            const m = String(monthIndex + 1).padStart(2, '0');
-            return `${year}-${m}`;
+        // ---- LOCAL STORAGE HELPERS (Untuk GitHub Pages / Standalone) ----
+        const LOCAL_STORAGE_KEY = 'kaskita_standalone_data_v1';
+
+        function getMonthKey(year, month) {
+            return `${year}-${String(month + 1).padStart(2, '0')}`;
+        }
+
+        function loadLocalState() {
+            try {
+                const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+                if (!raw) return { members: [], settings: { nominalKas: 20000, nominalArisan: 50000 }, payments: {} };
+                return JSON.parse(raw);
+            } catch (e) {
+                return { members: [], settings: { nominalKas: 20000, nominalArisan: 50000 }, payments: {} };
+            }
+        }
+
+        function saveLocalState(state) {
+            try {
+                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {
+                console.error('Gagal menyimpan data lokal:', e);
+            }
+        }
+
+        function syncFromLocalStorage() {
+            const state = loadLocalState();
+            members = state.members || [];
+            if (state.settings) {
+                if (typeof state.settings.nominalKas === 'number') nominalKas = state.settings.nominalKas;
+                if (typeof state.settings.nominalArisan === 'number') nominalArisan = state.settings.nominalArisan;
+            }
+            const monthKey = getMonthKey(selectedYear, selectedMonth);
+            paymentsMap = (state.payments && state.payments[monthKey]) ? state.payments[monthKey] : {};
+            renderAll();
         }
 
         function formatRupiah(amount) {
@@ -713,6 +745,13 @@
         }
 
         function subscribeToPaymentsForCurrentMonth() {
+            if (isLocalMode) {
+                const state = loadLocalState();
+                const monthKey = getMonthKey(selectedYear, selectedMonth);
+                paymentsMap = (state.payments && state.payments[monthKey]) ? state.payments[monthKey] : {};
+                renderAll();
+                return;
+            }
             if (!currentUser) return;
             if (unsubscribePayments) {
                 unsubscribePayments();
@@ -733,8 +772,22 @@
             });
         }
 
-        // ---- FIRESTORE MUTATIONS ----
+        // ---- FIRESTORE / LOCAL MUTATIONS ----
         async function addMember(name) {
+            if (isLocalMode) {
+                const state = loadLocalState();
+                const newMember = {
+                    id: 'm_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
+                    name,
+                    createdAt: new Date().toISOString()
+                };
+                state.members = [...(state.members || []), newMember];
+                saveLocalState(state);
+                members = state.members;
+                renderAll();
+                showToast(`${name} berhasil ditambahkan!`);
+                return;
+            }
             if (!currentUser) return;
             try {
                 const membersRef = collection(db, 'artifacts', appId, 'public', 'data', 'kas_members');
@@ -750,6 +803,15 @@
         }
 
         async function deleteMember(memberId) {
+            if (isLocalMode) {
+                const state = loadLocalState();
+                state.members = (state.members || []).filter(m => m.id !== memberId);
+                saveLocalState(state);
+                members = state.members;
+                renderAll();
+                showToast('Anggota berhasil dihapus.');
+                return;
+            }
             if (!currentUser) return;
             try {
                 const memberDoc = doc(db, 'artifacts', appId, 'public', 'data', 'kas_members', memberId);
@@ -762,6 +824,16 @@
         }
 
         async function saveSettings(newKas, newArisan) {
+            if (isLocalMode) {
+                const state = loadLocalState();
+                state.settings = { nominalKas: newKas, nominalArisan: newArisan };
+                saveLocalState(state);
+                nominalKas = newKas;
+                nominalArisan = newArisan;
+                renderAll();
+                showToast(`Pengaturan disimpan!`);
+                return;
+            }
             if (!currentUser) return;
             try {
                 const settingsDoc = doc(db, 'artifacts', appId, 'public', 'data', 'kas_settings', 'config');
@@ -777,10 +849,7 @@
         }
 
         async function toggleKasPayment(memberId) {
-            if (!currentUser) return;
             const monthKey = getMonthKey(selectedYear, selectedMonth);
-            const paymentDoc = doc(db, 'artifacts', appId, 'public', 'data', 'kas_payments', monthKey);
-
             const rec = getMemberRecord(memberId);
             const nextKasPaid = !rec.kasPaid;
             const updatedRecords = {
@@ -792,6 +861,20 @@
                 }
             };
 
+            if (isLocalMode) {
+                const state = loadLocalState();
+                if (!state.payments) state.payments = {};
+                state.payments[monthKey] = updatedRecords;
+                saveLocalState(state);
+                paymentsMap = updatedRecords;
+                renderAll();
+                showToast(nextKasPaid ? 'Kas ditandai Lunas!' : 'Kas ditandai Belum Bayar');
+                return;
+            }
+
+            if (!currentUser) return;
+            const paymentDoc = doc(db, 'artifacts', appId, 'public', 'data', 'kas_payments', monthKey);
+
             try {
                 await setDoc(paymentDoc, { records: updatedRecords }, { merge: true });
                 showToast(nextKasPaid ? 'Kas ditandai Lunas!' : 'Kas ditandai Belum Bayar');
@@ -802,10 +885,7 @@
         }
 
         async function setArisanStatus(memberId, newStatus) {
-            if (!currentUser) return;
             const monthKey = getMonthKey(selectedYear, selectedMonth);
-            const paymentDoc = doc(db, 'artifacts', appId, 'public', 'data', 'kas_payments', monthKey);
-
             const rec = getMemberRecord(memberId);
             if (rec.arisanStatus === newStatus) return;
 
@@ -823,6 +903,20 @@
                 : newStatus === 'ditalangi'
                     ? 'Arisan ditalangi Kas (Saldo Kas dipotong).'
                     : 'Arisan ditandai Belum Bayar.';
+
+            if (isLocalMode) {
+                const state = loadLocalState();
+                if (!state.payments) state.payments = {};
+                state.payments[monthKey] = updatedRecords;
+                saveLocalState(state);
+                paymentsMap = updatedRecords;
+                renderAll();
+                showToast(toastMsg);
+                return;
+            }
+
+            if (!currentUser) return;
+            const paymentDoc = doc(db, 'artifacts', appId, 'public', 'data', 'kas_payments', monthKey);
 
             try {
                 await setDoc(paymentDoc, { records: updatedRecords }, { merge: true });
@@ -974,6 +1068,14 @@
             initDateSelectors();
             setupEventListeners();
 
+            // Jika dijalankan di GitHub Pages / file lokal tanpa konfigurasi Firebase
+            if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+                isLocalMode = true;
+                syncFromLocalStorage();
+                updateSyncStatus('online', 'Tersimpan di Browser');
+                return;
+            }
+
             try {
                 const firebaseConfig = JSON.parse(__firebase_config);
                 const app = initializeApp(firebaseConfig);
@@ -991,8 +1093,10 @@
                 subscribeToMembers();
                 subscribeToPaymentsForCurrentMonth();
             } catch (err) {
-                console.error("Firebase init failed:", err);
-                updateSyncStatus('error', 'Gagal Terhubung');
+                console.error("Firebase init failed, switching to local mode:", err);
+                isLocalMode = true;
+                syncFromLocalStorage();
+                updateSyncStatus('online', 'Tersimpan di Browser');
             }
         }
 
