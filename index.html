@@ -12,6 +12,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- html2canvas untuk Simpan SS/Gambar Laporan -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -82,7 +84,7 @@
     </header>
 
     <!-- Main Content -->
-    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <main id="reportCaptureArea" class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6 bg-[#f8fafc]">
 
         <!-- Navigasi Bulan & Tahun -->
         <section class="bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
@@ -107,7 +109,15 @@
                 <button id="btnJumpToday" class="text-xs font-semibold text-emerald-600 hover:text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg transition-colors cursor-pointer">
                     Bulan Ini
                 </button>
-                <div id="syncStatus" class="flex items-center gap-1.5 text-xs text-slate-400">
+                <button id="btnCopyWA" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition-colors cursor-pointer" title="Salin teks laporan untuk WhatsApp">
+                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                    <span>Copy WA</span>
+                </button>
+                <button id="btnSaveImage" class="inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 rounded-lg transition-colors cursor-pointer shadow-xs" title="Simpan gambar/screenshot laporan">
+                    <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+                    <span>Simpan Gambar</span>
+                </button>
+                <div id="syncStatus" class="hidden sm:flex items-center gap-1.5 text-xs text-slate-400 pl-1">
                     <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
                     <span>Menghubungkan...</span>
                 </div>
@@ -711,6 +721,119 @@
             return div.innerHTML;
         }
 
+        // ---- EXPORT / SHARE LAPORAN (WA & GAMBAR) ----
+        function generateWAReportText() {
+            const monthLabel = `${MONTH_NAMES[selectedMonth]} ${selectedYear}`;
+            const sortedMembers = [...members].sort((a, b) => a.name.localeCompare(b.name));
+
+            let kasPaidCount = 0;
+            let arisanLunasCount = 0;
+            let arisanDitalangiCount = 0;
+
+            const lunasSemua = [];
+            const belumKas = [];
+            const ditalangiKas = [];
+
+            sortedMembers.forEach(m => {
+                const rec = getMemberRecord(m.id);
+                if (rec.kasPaid) kasPaidCount++;
+                else belumKas.push(m.name);
+
+                if (rec.arisanStatus === 'lunas') arisanLunasCount++;
+                else if (rec.arisanStatus === 'ditalangi') {
+                    arisanDitalangiCount++;
+                    ditalangiKas.push(m.name);
+                }
+
+                if (rec.kasPaid && rec.arisanStatus === 'lunas') {
+                    lunasSemua.push(m.name);
+                }
+            });
+
+            const totalKasTerkumpul = kasPaidCount * nominalKas;
+            const totalTalanganArisan = arisanDitalangiCount * nominalArisan;
+            const saldoKasBersih = totalKasTerkumpul - totalTalanganArisan;
+            const totalDanaArisan = (arisanLunasCount + arisanDitalangiCount) * nominalArisan;
+
+            const lines = [
+                `*REKAP KAS & ARISAN — ${monthLabel.toUpperCase()}*`,
+                `────────────────────`,
+                `💰 Saldo Kas Bersih: ${formatRupiah(saldoKasBersih)}`,
+                `   (Terkumpul: ${formatRupiah(totalKasTerkumpul)} | Talangan: -${formatRupiah(totalTalanganArisan)})`,
+                `🪙 Total Dana Arisan: ${formatRupiah(totalDanaArisan)}`,
+                `────────────────────`,
+                ``,
+                `✅ *Lunas Kas & Arisan (${lunasSemua.length}):*`,
+                lunasSemua.length ? lunasSemua.map((n, i) => `${i + 1}. ${n}`).join('\n') : `- Belum ada`,
+                ``,
+                `❌ *Belum Bayar Kas (${belumKas.length}):*`,
+                belumKas.length ? belumKas.map((n, i) => `${i + 1}. ${n}`).join('\n') : `- Semua sudah bayar! 🎉`,
+                ``,
+                `⚠️ *Arisan Ditalangi Kas (${ditalangiKas.length}):*`,
+                ditalangiKas.length ? ditalangiKas.map((n, i) => `${i + 1}. ${n} (${formatRupiah(nominalArisan)})`).join('\n') : `- Tidak ada`,
+                ``,
+                `_Update otomatis via KasKita_`
+            ];
+
+            return lines.join('\n');
+        }
+
+        function copyWAReport() {
+            if (members.length === 0) {
+                showToast('Belum ada data anggota untuk disalin.', 'error');
+                return;
+            }
+            const text = generateWAReportText();
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.left = '-9999px';
+            document.body.appendChild(textarea);
+            textarea.focus();
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Laporan WA tersalin! Tinggal paste ke grup.');
+            } catch (err) {
+                console.error('Copy failed:', err);
+                showToast('Gagal menyalin teks.', 'error');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        async function saveReportAsImage() {
+            if (typeof html2canvas === 'undefined') {
+                showToast('Library gambar belum siap, coba lagi sebentar.', 'error');
+                return;
+            }
+            const captureEl = document.getElementById('reportCaptureArea');
+            const btn = document.getElementById('btnSaveImage');
+            const originalHTML = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<span>Menyimpan...</span>`;
+
+            try {
+                const canvas = await html2canvas(captureEl, {
+                    scale: 2,
+                    backgroundColor: '#f8fafc',
+                    useCORS: true
+                });
+                const link = document.createElement('a');
+                const monthKey = getMonthKey(selectedYear, selectedMonth);
+                link.download = `Rekap-Kas-Arisan-${monthKey}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+                showToast('Gambar laporan berhasil disimpan!');
+            } catch (err) {
+                console.error('Capture image failed:', err);
+                showToast('Gagal menyimpan gambar laporan.', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalHTML;
+                lucide.createIcons();
+            }
+        }
+
         // ---- FIRESTORE DATA LISTENERS ----
         function subscribeToMembers() {
             if (!currentUser) return;
@@ -1019,6 +1142,9 @@
                 subscribeToPaymentsForCurrentMonth();
             });
 
+            document.getElementById('btnCopyWA').addEventListener('click', copyWAReport);
+            document.getElementById('btnSaveImage').addEventListener('click', saveReportAsImage);
+
             // Search
             document.getElementById('searchInput').addEventListener('input', (e) => {
                 searchQuery = e.target.value;
@@ -1063,13 +1189,31 @@
         }
 
         // ---- BOOTSTRAP ----
+        // Tempel konfigurasi Firebase lu di sini (ganti null dengan objek firebaseConfig dari Firebase Console)
+        const MY_FIREBASE_CONFIG = null;
+        /* Contoh:
+        const MY_FIREBASE_CONFIG = {
+            apiKey: "AIzaSy...",
+            authDomain: "nama-project.firebaseapp.com",
+            projectId: "nama-project",
+            storageBucket: "nama-project.appspot.com",
+            messagingSenderId: "123456789",
+            appId: "1:123456789:web:abcdef"
+        };
+        */
+
         async function initApp() {
             lucide.createIcons();
             initDateSelectors();
             setupEventListeners();
 
+            // Cek apakah ada config dari environment sini atau dari MY_FIREBASE_CONFIG di atas
+            const rawConfig = (typeof __firebase_config !== 'undefined' && __firebase_config)
+                ? __firebase_config
+                : (MY_FIREBASE_CONFIG ? JSON.stringify(MY_FIREBASE_CONFIG) : null);
+
             // Jika dijalankan di GitHub Pages / file lokal tanpa konfigurasi Firebase
-            if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+            if (!rawConfig) {
                 isLocalMode = true;
                 syncFromLocalStorage();
                 updateSyncStatus('online', 'Tersimpan di Browser');
@@ -1077,7 +1221,7 @@
             }
 
             try {
-                const firebaseConfig = JSON.parse(__firebase_config);
+                const firebaseConfig = JSON.parse(rawConfig);
                 const app = initializeApp(firebaseConfig);
                 auth = getAuth(app);
                 db = getFirestore(app);
