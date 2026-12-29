@@ -298,12 +298,24 @@
                         class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white"
                     >
                 </div>
+                <div>
+                    <label for="inputMemberArisanSlots" class="block text-sm font-medium text-slate-700 mb-1.5">Jumlah Slot Arisan</label>
+                    <select
+                        id="inputMemberArisanSlots"
+                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white"
+                    >
+                        <option value="1">1 Slot (Normal)</option>
+                        <option value="2">2 Slot (Ndobe / Genapin)</option>
+                        <option value="3">3 Slot</option>
+                    </select>
+                    <p class="text-xs text-slate-400 mt-1">Kas tetap dihitung 1x, sedangkan Arisan dikalikan jumlah slot.</p>
+                </div>
                 <div class="flex items-center justify-end gap-2 pt-2">
                     <button type="button" data-close-modal="modalAddMember" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium transition-colors cursor-pointer">
                         Batal
                     </button>
                     <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer">
-                        Simpan
+                        Simpan Anggota
                     </button>
                 </div>
             </form>
@@ -314,40 +326,33 @@
     <div id="modalSettings" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
         <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md p-5 sm:p-6 animate-fade-in">
             <div class="flex items-center justify-between mb-4">
-                <h2 class="text-lg font-bold text-slate-900">Atur Nominal Kas & Arisan</h2>
+                <h2 class="text-lg font-bold text-slate-900">Pengaturan Nominal</h2>
                 <button data-close-modal="modalSettings" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
             <form id="formSettings" class="space-y-4">
                 <div>
-                    <label for="inputNominalKas" class="block text-sm font-medium text-slate-700 mb-1.5">Iuran Kas per Bulan (Rp)</label>
-                    <div class="relative">
-                        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-sm">Rp</span>
-                        <input
-                            id="inputNominalKas"
-                            type="number"
-                            min="0"
-                            step="500"
-                            required
-                            class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white"
-                        >
-                    </div>
+                    <label for="inputNominalKas" class="block text-sm font-medium text-slate-700 mb-1.5">Nominal Kas per Bulan (Rp)</label>
+                    <input
+                        id="inputNominalKas"
+                        type="number"
+                        min="0"
+                        step="1000"
+                        required
+                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white"
+                    >
                 </div>
                 <div>
-                    <label for="inputNominalArisan" class="block text-sm font-medium text-slate-700 mb-1.5">Iuran Arisan per Bulan (Rp)</label>
-                    <div class="relative">
-                        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-sm">Rp</span>
-                        <input
-                            id="inputNominalArisan"
-                            type="number"
-                            min="0"
-                            step="1000"
-                            required
-                            class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white"
-                        >
-                    </div>
-                    <p class="text-xs text-slate-400 mt-1.5">Kalau anggota ditandai "Ditalangi Kas", nominal arisan ini otomatis dipotong dari Saldo Kas Bersih.</p>
+                    <label for="inputNominalArisan" class="block text-sm font-medium text-slate-700 mb-1.5">Nominal Arisan per Slot (Rp)</label>
+                    <input
+                        id="inputNominalArisan"
+                        type="number"
+                        min="0"
+                        step="1000"
+                        required
+                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white"
+                    >
                 </div>
                 <div class="flex items-center justify-end gap-2 pt-2">
                     <button type="button" data-close-modal="modalSettings" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium transition-colors cursor-pointer">
@@ -413,7 +418,7 @@
         let nominalKas = 20000;
         let nominalArisan = 50000;
 
-        let members = []; // Array of { id, name, createdAt }
+        let members = []; // Array of { id, name, arisanSlots, createdAt }
         // paymentsMap[memberId] = { kasPaid: boolean, kasPaidAt: ISO|null, arisanStatus: 'belum'|'lunas'|'ditalangi', arisanUpdatedAt: ISO|null }
         let paymentsMap = {};
         // allMonthsPayments[monthKey] = { [memberId]: record }
@@ -503,6 +508,11 @@
             return getMemberRecordFromMap(paymentsMap, memberId);
         }
 
+        function getArisanSlots(member) {
+            const s = parseInt(member?.arisanSlots, 10);
+            return Number.isInteger(s) && s >= 1 ? s : 1;
+        }
+
         function showToast(message, type = 'success') {
             const container = document.getElementById('toastContainer');
             const toast = document.createElement('div');
@@ -565,13 +575,18 @@
             // Calculate stats
             const totalMembers = members.length;
             let kasPaidCount = 0;
-            let arisanLunasCount = 0;
-            let arisanDitalangiCount = 0;
+            let arisanLunasSlots = 0;
+            let arisanDitalangiSlots = 0;
+            let totalArisanSlots = 0;
+            let arisanDitalangiMemberCount = 0;
             let lunasSemuaCount = 0;
             let belumKasCount = 0;
 
             members.forEach(m => {
                 const rec = getMemberRecord(m.id);
+                const slots = getArisanSlots(m);
+                totalArisanSlots += slots;
+
                 if (rec.kasPaid) {
                     kasPaidCount++;
                 } else {
@@ -579,9 +594,10 @@
                 }
 
                 if (rec.arisanStatus === 'lunas') {
-                    arisanLunasCount++;
+                    arisanLunasSlots += slots;
                 } else if (rec.arisanStatus === 'ditalangi') {
-                    arisanDitalangiCount++;
+                    arisanDitalangiSlots += slots;
+                    arisanDitalangiMemberCount++;
                 }
 
                 if (rec.kasPaid && rec.arisanStatus === 'lunas') {
@@ -590,15 +606,15 @@
             });
 
             const totalKasTerkumpul = kasPaidCount * nominalKas;
-            const totalTalanganArisan = arisanDitalangiCount * nominalArisan;
+            const totalTalanganArisan = arisanDitalangiSlots * nominalArisan;
             const saldoKasBersih = totalKasTerkumpul - totalTalanganArisan;
 
-            const totalDanaArisan = (arisanLunasCount + arisanDitalangiCount) * nominalArisan;
-            const targetArisan = totalMembers * nominalArisan;
+            const totalDanaArisan = (arisanLunasSlots + arisanDitalangiSlots) * nominalArisan;
+            const targetArisan = totalArisanSlots * nominalArisan;
             const arisanPct = targetArisan === 0 ? 0 : Math.round((totalDanaArisan / targetArisan) * 100);
 
-            const totalChecks = totalMembers * 2;
-            const completedChecks = kasPaidCount + arisanLunasCount;
+            const totalChecks = totalMembers + totalArisanSlots;
+            const completedChecks = kasPaidCount + arisanLunasSlots;
             const overallPct = totalChecks === 0 ? 0 : Math.round((completedChecks / totalChecks) * 100);
 
             // Update stat cards
@@ -610,12 +626,12 @@
                 `Terkumpul: ${formatRupiah(totalKasTerkumpul)} | Kepake Talangan: -${formatRupiah(totalTalanganArisan)}`;
 
             document.getElementById('statTotalArisan').textContent = formatRupiah(totalDanaArisan);
-            document.getElementById('statArisanTarget').textContent = `Target penuh: ${formatRupiah(targetArisan)} (${arisanPct}%)`;
+            document.getElementById('statArisanTarget').textContent = `Target penuh: ${formatRupiah(targetArisan)} (${totalArisanSlots} slot • ${arisanPct}%)`;
             document.getElementById('statArisanBar').style.width = `${arisanPct}%`;
 
             document.getElementById('statLunasSemuaCount').textContent = lunasSemuaCount;
             document.getElementById('statBelumKasCount').textContent = belumKasCount;
-            document.getElementById('statDitalangiCount').textContent = arisanDitalangiCount;
+            document.getElementById('statDitalangiCount').textContent = arisanDitalangiMemberCount;
 
             document.getElementById('statPercentage').textContent = `${overallPct}%`;
             document.getElementById('statTotalMembers').textContent = `(${totalMembers} orang)`;
@@ -664,6 +680,7 @@
 
             container.innerHTML = filtered.map(m => {
                 const rec = getMemberRecord(m.id);
+                const slots = getArisanSlots(m);
                 const initials = m.name
                     .split(' ')
                     .map(word => word[0])
@@ -687,7 +704,20 @@
                                 ${initials}
                             </div>
                             <div class="min-w-0">
-                                <p class="text-sm sm:text-base font-semibold text-slate-900 truncate">${escapeHtml(m.name)}</p>
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <p class="text-sm sm:text-base font-semibold text-slate-900 truncate">${escapeHtml(m.name)}</p>
+                                    <button
+                                        data-cycle-slots="${m.id}"
+                                        title="Klik untuk ubah jumlah slot arisan (1x / 2x / 3x)"
+                                        class="px-2 py-0.5 rounded-full text-[10px] font-bold transition-colors cursor-pointer ${
+                                            slots > 1
+                                                ? 'bg-amber-100 text-amber-700 border border-amber-200 hover:bg-amber-200'
+                                                : 'bg-slate-100 text-slate-500 border border-slate-200 hover:bg-slate-200'
+                                        }"
+                                    >
+                                        Arisan ${slots}x
+                                    </button>
+                                </div>
                                 <p class="text-[11px] text-slate-400 mt-0.5">
                                     ${lastUpdate ? `Update terakhir: ${formatDateShort(lastUpdate)}` : `Belum ada transaksi di bulan ${MONTH_NAMES[selectedMonth]}`}
                                 </p>
@@ -768,28 +798,30 @@
         }
 
         function renderAllTimeSummary() {
-            const validMemberIds = new Set(members.map(m => m.id));
+            const memberMap = new Map(members.map(m => [m.id, m]));
             let activeMonths = [];
             let totalKasPaidChecks = 0;
-            let totalArisanLunasChecks = 0;
-            let totalArisanDitalangiChecks = 0;
+            let totalArisanLunasSlots = 0;
+            let totalArisanDitalangiSlots = 0;
 
             Object.entries(allMonthsPayments).forEach(([monthKey, records]) => {
                 if (!records || typeof records !== 'object') return;
                 let hasAnyActivityInMonth = false;
 
                 Object.keys(records).forEach(memberId => {
-                    if (validMemberIds.size > 0 && !validMemberIds.has(memberId)) return;
+                    if (memberMap.size > 0 && !memberMap.has(memberId)) return;
                     const rec = getMemberRecordFromMap(records, memberId);
+                    const slots = memberMap.has(memberId) ? getArisanSlots(memberMap.get(memberId)) : 1;
+
                     if (rec.kasPaid) {
                         totalKasPaidChecks++;
                         hasAnyActivityInMonth = true;
                     }
                     if (rec.arisanStatus === 'lunas') {
-                        totalArisanLunasChecks++;
+                        totalArisanLunasSlots += slots;
                         hasAnyActivityInMonth = true;
                     } else if (rec.arisanStatus === 'ditalangi') {
-                        totalArisanDitalangiChecks++;
+                        totalArisanDitalangiSlots += slots;
                         hasAnyActivityInMonth = true;
                     }
                 });
@@ -802,9 +834,9 @@
             activeMonths.sort();
 
             const totalKasMasuk = totalKasPaidChecks * nominalKas;
-            const totalTalangan = totalArisanDitalangiChecks * nominalArisan;
+            const totalTalangan = totalArisanDitalangiSlots * nominalArisan;
             const saldoKasBersihAkhir = totalKasMasuk - totalTalangan;
-            const totalDanaArisanAkhir = (totalArisanLunasChecks + totalArisanDitalangiChecks) * nominalArisan;
+            const totalDanaArisanAkhir = (totalArisanLunasSlots + totalArisanDitalangiSlots) * nominalArisan;
 
             const saldoEl = document.getElementById('allTimeSaldoKasBersih');
             saldoEl.textContent = formatRupiah(saldoKasBersihAkhir);
@@ -814,7 +846,7 @@
                 `Masuk: ${formatRupiah(totalKasMasuk)} | Talangan: -${formatRupiah(totalTalangan)}`;
             document.getElementById('allTimeTotalArisan').textContent = formatRupiah(totalDanaArisanAkhir);
             document.getElementById('allTimeArisanBreakdown').textContent =
-                `${totalArisanLunasChecks} lunas • ${totalArisanDitalangiChecks} ditalangi`;
+                `${totalArisanLunasSlots} slot lunas • ${totalArisanDitalangiSlots} slot ditalangi`;
             document.getElementById('allTimeMonthCount').textContent = `${activeMonths.length} Bulan`;
 
             const labelEl = document.getElementById('allTimeMonthsLabel');
@@ -841,8 +873,8 @@
             const sortedMembers = [...members].sort((a, b) => a.name.localeCompare(b.name));
 
             let kasPaidCount = 0;
-            let arisanLunasCount = 0;
-            let arisanDitalangiCount = 0;
+            let arisanLunasSlots = 0;
+            let arisanDitalangiSlots = 0;
 
             const lunasSemua = [];
             const belumKas = [];
@@ -850,41 +882,44 @@
 
             sortedMembers.forEach(m => {
                 const rec = getMemberRecord(m.id);
+                const slots = getArisanSlots(m);
+                const slotSuffix = slots > 1 ? ` (${slots} slot)` : '';
+
                 if (rec.kasPaid) kasPaidCount++;
                 else belumKas.push(m.name);
 
-                if (rec.arisanStatus === 'lunas') arisanLunasCount++;
+                if (rec.arisanStatus === 'lunas') arisanLunasSlots += slots;
                 else if (rec.arisanStatus === 'ditalangi') {
-                    arisanDitalangiCount++;
-                    ditalangiKas.push(m.name);
+                    arisanDitalangiSlots += slots;
+                    ditalangiKas.push(`${m.name}${slotSuffix} (${formatRupiah(nominalArisan * slots)})`);
                 }
 
                 if (rec.kasPaid && rec.arisanStatus === 'lunas') {
-                    lunasSemua.push(m.name);
+                    lunasSemua.push(`${m.name}${slotSuffix}`);
                 }
             });
 
             const totalKasTerkumpul = kasPaidCount * nominalKas;
-            const totalTalanganArisan = arisanDitalangiCount * nominalArisan;
+            const totalTalanganArisan = arisanDitalangiSlots * nominalArisan;
             const saldoKasBersih = totalKasTerkumpul - totalTalanganArisan;
-            const totalDanaArisan = (arisanLunasCount + arisanDitalangiCount) * nominalArisan;
+            const totalDanaArisan = (arisanLunasSlots + arisanDitalangiSlots) * nominalArisan;
 
             const lines = [
                 `*REKAP KAS & ARISAN — ${monthLabel.toUpperCase()}*`,
                 `────────────────────`,
-                `💰 Saldo Kas Bersih: ${formatRupiah(saldoKasBersih)}`,
+                `Saldo Kas Bersih: ${formatRupiah(saldoKasBersih)}`,
                 `   (Terkumpul: ${formatRupiah(totalKasTerkumpul)} | Talangan: -${formatRupiah(totalTalanganArisan)})`,
-                `🪙 Total Dana Arisan: ${formatRupiah(totalDanaArisan)}`,
+                `Total Dana Arisan: ${formatRupiah(totalDanaArisan)}`,
                 `────────────────────`,
                 ``,
-                `✅ *Lunas Kas & Arisan (${lunasSemua.length}):*`,
+                `*Lunas Kas & Arisan (${lunasSemua.length}):*`,
                 lunasSemua.length ? lunasSemua.map((n, i) => `${i + 1}. ${n}`).join('\n') : `- Belum ada`,
                 ``,
-                `❌ *Belum Bayar Kas (${belumKas.length}):*`,
-                belumKas.length ? belumKas.map((n, i) => `${i + 1}. ${n}`).join('\n') : `- Semua sudah bayar! 🎉`,
+                `*Belum Bayar Kas (${belumKas.length}):*`,
+                belumKas.length ? belumKas.map((n, i) => `${i + 1}. ${n}`).join('\n') : `- Semua sudah bayar!`,
                 ``,
-                `⚠️ *Arisan Ditalangi Kas (${ditalangiKas.length}):*`,
-                ditalangiKas.length ? ditalangiKas.map((n, i) => `${i + 1}. ${n} (${formatRupiah(nominalArisan)})`).join('\n') : `- Tidak ada`,
+                `*Arisan Ditalangi Kas (${ditalangiKas.length}):*`,
+                ditalangiKas.length ? ditalangiKas.map((n, i) => `${i + 1}. ${n}`).join('\n') : `- Tidak ada`,
                 ``,
                 `_Update otomatis via KasKita_`
             ];
@@ -1026,19 +1061,20 @@
         }
 
         // ---- FIRESTORE / LOCAL MUTATIONS ----
-        async function addMember(name) {
+        async function addMember(name, arisanSlots = 1) {
             if (isLocalMode) {
                 const state = loadLocalState();
                 const newMember = {
                     id: 'm_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
                     name,
+                    arisanSlots,
                     createdAt: new Date().toISOString()
                 };
                 state.members = [...(state.members || []), newMember];
                 saveLocalState(state);
                 members = state.members;
                 renderAll();
-                showToast(`${name} berhasil ditambahkan!`);
+                showToast(`${name} (${arisanSlots} slot arisan) berhasil ditambahkan!`);
                 return;
             }
             if (!currentUser) return;
@@ -1046,12 +1082,41 @@
                 const membersRef = collection(db, 'artifacts', appId, 'public', 'data', 'kas_members');
                 await addDoc(membersRef, {
                     name,
+                    arisanSlots,
                     createdAt: new Date().toISOString()
                 });
-                showToast(`${name} berhasil ditambahkan!`);
+                showToast(`${name} (${arisanSlots} slot arisan) berhasil ditambahkan!`);
             } catch (error) {
                 console.error("Add member failed:", error);
                 showToast('Gagal menambahkan anggota.', 'error');
+            }
+        }
+
+        async function cycleMemberArisanSlots(memberId) {
+            const member = members.find(m => m.id === memberId);
+            if (!member) return;
+            const currentSlots = getArisanSlots(member);
+            const nextSlots = currentSlots >= 3 ? 1 : currentSlots + 1;
+
+            if (isLocalMode) {
+                const state = loadLocalState();
+                state.members = (state.members || []).map(m =>
+                    m.id === memberId ? { ...m, arisanSlots: nextSlots } : m
+                );
+                saveLocalState(state);
+                members = state.members;
+                renderAll();
+                showToast(`${member.name} diubah jadi ${nextSlots} slot arisan.`);
+                return;
+            }
+            if (!currentUser) return;
+            try {
+                const memberDoc = doc(db, 'artifacts', appId, 'public', 'data', 'kas_members', memberId);
+                await setDoc(memberDoc, { arisanSlots: nextSlots }, { merge: true });
+                showToast(`${member.name} diubah jadi ${nextSlots} slot arisan.`);
+            } catch (error) {
+                console.error("Update arisan slots failed:", error);
+                showToast('Gagal mengubah jumlah slot arisan.', 'error');
             }
         }
 
@@ -1187,6 +1252,7 @@
             // Modal triggers
             document.getElementById('btnOpenAddMember').addEventListener('click', () => {
                 document.getElementById('inputMemberName').value = '';
+                document.getElementById('inputMemberArisanSlots').value = '1';
                 openModal('modalAddMember');
                 setTimeout(() => document.getElementById('inputMemberName').focus(), 100);
             });
@@ -1213,9 +1279,10 @@
             document.getElementById('formAddMember').addEventListener('submit', async (e) => {
                 e.preventDefault();
                 const name = document.getElementById('inputMemberName').value.trim();
+                const slots = parseInt(document.getElementById('inputMemberArisanSlots').value, 10) || 1;
                 if (!name) return;
                 closeModal('modalAddMember');
-                await addMember(name);
+                await addMember(name, slots);
             });
 
             document.getElementById('formSettings').addEventListener('submit', async (e) => {
@@ -1299,6 +1366,12 @@
 
             // Delegated click events on member list
             document.getElementById('memberListContainer').addEventListener('click', (e) => {
+                const cycleSlotsBtn = e.target.closest('[data-cycle-slots]');
+                if (cycleSlotsBtn) {
+                    cycleMemberArisanSlots(cycleSlotsBtn.dataset.cycleSlots);
+                    return;
+                }
+
                 const toggleKasBtn = e.target.closest('[data-toggle-kas]');
                 if (toggleKasBtn) {
                     toggleKasPayment(toggleKasBtn.dataset.toggleKas);
