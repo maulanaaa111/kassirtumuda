@@ -198,6 +198,48 @@
             </div>
         </section>
 
+        <!-- Ringkasan Hasil Akhir (Semua Bulan yang Sudah Diisi) -->
+        <section class="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl p-4 sm:p-5 shadow-sm">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-white/10 text-emerald-400 flex items-center justify-center shrink-0">
+                        <i data-lucide="layers" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-sm sm:text-base font-bold leading-tight">Hasil Akhir (Semua Bulan)</h2>
+                        <p id="allTimeMonthsLabel" class="text-[11px] text-slate-400">Belum ada bulan tercatat</p>
+                    </div>
+                </div>
+                <span class="self-start sm:self-auto text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2.5 py-1 rounded-full">
+                    Akumulasi Otomatis
+                </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="bg-white/5 border border-white/10 rounded-xl p-3.5">
+                    <p class="text-[11px] text-slate-400 mb-1">Saldo Kas Bersih Akhir</p>
+                    <p id="allTimeSaldoKasBersih" class="text-lg sm:text-xl font-extrabold text-emerald-400 tracking-tight">Rp 0</p>
+                    <p id="allTimeKasBreakdown" class="text-[11px] text-slate-400 mt-1">
+                        Masuk: Rp 0 | Talangan: -Rp 0
+                    </p>
+                </div>
+                <div class="bg-white/5 border border-white/10 rounded-xl p-3.5">
+                    <p class="text-[11px] text-slate-400 mb-1">Total Dana Arisan</p>
+                    <p id="allTimeTotalArisan" class="text-lg sm:text-xl font-extrabold text-amber-400 tracking-tight">Rp 0</p>
+                    <p id="allTimeArisanBreakdown" class="text-[11px] text-slate-400 mt-1">
+                        0 lunas • 0 ditalangi
+                    </p>
+                </div>
+                <div class="bg-white/5 border border-white/10 rounded-xl p-3.5">
+                    <p class="text-[11px] text-slate-400 mb-1">Total Bulan Aktif</p>
+                    <p id="allTimeMonthCount" class="text-lg sm:text-xl font-extrabold text-white tracking-tight">0 Bulan</p>
+                    <p class="text-[11px] text-slate-400 mt-1">
+                        Dihitung dari bulan yang sudah diisi
+                    </p>
+                </div>
+            </div>
+        </section>
+
         <!-- Pencarian & Filter -->
         <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
             <div class="p-4 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -374,6 +416,8 @@
         let members = []; // Array of { id, name, createdAt }
         // paymentsMap[memberId] = { kasPaid: boolean, kasPaidAt: ISO|null, arisanStatus: 'belum'|'lunas'|'ditalangi', arisanUpdatedAt: ISO|null }
         let paymentsMap = {};
+        // allMonthsPayments[monthKey] = { [memberId]: record }
+        let allMonthsPayments = {};
         let memberIdToDelete = null;
 
         // Firebase references
@@ -416,8 +460,9 @@
                 if (typeof state.settings.nominalKas === 'number') nominalKas = state.settings.nominalKas;
                 if (typeof state.settings.nominalArisan === 'number') nominalArisan = state.settings.nominalArisan;
             }
+            allMonthsPayments = state.payments || {};
             const monthKey = getMonthKey(selectedYear, selectedMonth);
-            paymentsMap = (state.payments && state.payments[monthKey]) ? state.payments[monthKey] : {};
+            paymentsMap = allMonthsPayments[monthKey] || {};
             renderAll();
         }
 
@@ -444,14 +489,18 @@
         }
 
         // Normalize old or new record schema safely
-        function getMemberRecord(memberId) {
-            const raw = paymentsMap[memberId] || {};
+        function getMemberRecordFromMap(map, memberId) {
+            const raw = (map && map[memberId]) || {};
             // Backward compatibility with previous schema { paid, paidAt }
             const kasPaid = typeof raw.kasPaid === 'boolean' ? raw.kasPaid : !!raw.paid;
             const kasPaidAt = raw.kasPaidAt || raw.paidAt || null;
             const arisanStatus = ['lunas', 'ditalangi', 'belum'].includes(raw.arisanStatus) ? raw.arisanStatus : 'belum';
             const arisanUpdatedAt = raw.arisanUpdatedAt || null;
             return { kasPaid, kasPaidAt, arisanStatus, arisanUpdatedAt };
+        }
+
+        function getMemberRecord(memberId) {
+            return getMemberRecordFromMap(paymentsMap, memberId);
         }
 
         function showToast(message, type = 'success') {
@@ -571,6 +620,9 @@
             document.getElementById('statPercentage').textContent = `${overallPct}%`;
             document.getElementById('statTotalMembers').textContent = `(${totalMembers} orang)`;
             document.getElementById('statProgressBar').style.width = `${overallPct}%`;
+
+            // Render Hasil Akhir (Semua Bulan)
+            renderAllTimeSummary();
 
             // Filter & sort members
             const filtered = members
@@ -713,6 +765,68 @@
             }).join('');
 
             lucide.createIcons();
+        }
+
+        function renderAllTimeSummary() {
+            const validMemberIds = new Set(members.map(m => m.id));
+            let activeMonths = [];
+            let totalKasPaidChecks = 0;
+            let totalArisanLunasChecks = 0;
+            let totalArisanDitalangiChecks = 0;
+
+            Object.entries(allMonthsPayments).forEach(([monthKey, records]) => {
+                if (!records || typeof records !== 'object') return;
+                let hasAnyActivityInMonth = false;
+
+                Object.keys(records).forEach(memberId => {
+                    if (validMemberIds.size > 0 && !validMemberIds.has(memberId)) return;
+                    const rec = getMemberRecordFromMap(records, memberId);
+                    if (rec.kasPaid) {
+                        totalKasPaidChecks++;
+                        hasAnyActivityInMonth = true;
+                    }
+                    if (rec.arisanStatus === 'lunas') {
+                        totalArisanLunasChecks++;
+                        hasAnyActivityInMonth = true;
+                    } else if (rec.arisanStatus === 'ditalangi') {
+                        totalArisanDitalangiChecks++;
+                        hasAnyActivityInMonth = true;
+                    }
+                });
+
+                if (hasAnyActivityInMonth) {
+                    activeMonths.push(monthKey);
+                }
+            });
+
+            activeMonths.sort();
+
+            const totalKasMasuk = totalKasPaidChecks * nominalKas;
+            const totalTalangan = totalArisanDitalangiChecks * nominalArisan;
+            const saldoKasBersihAkhir = totalKasMasuk - totalTalangan;
+            const totalDanaArisanAkhir = (totalArisanLunasChecks + totalArisanDitalangiChecks) * nominalArisan;
+
+            const saldoEl = document.getElementById('allTimeSaldoKasBersih');
+            saldoEl.textContent = formatRupiah(saldoKasBersihAkhir);
+            saldoEl.className = `text-lg sm:text-xl font-extrabold tracking-tight ${saldoKasBersihAkhir < 0 ? 'text-rose-400' : 'text-emerald-400'}`;
+
+            document.getElementById('allTimeKasBreakdown').textContent =
+                `Masuk: ${formatRupiah(totalKasMasuk)} | Talangan: -${formatRupiah(totalTalangan)}`;
+            document.getElementById('allTimeTotalArisan').textContent = formatRupiah(totalDanaArisanAkhir);
+            document.getElementById('allTimeArisanBreakdown').textContent =
+                `${totalArisanLunasChecks} lunas • ${totalArisanDitalangiChecks} ditalangi`;
+            document.getElementById('allTimeMonthCount').textContent = `${activeMonths.length} Bulan`;
+
+            const labelEl = document.getElementById('allTimeMonthsLabel');
+            if (activeMonths.length === 0) {
+                labelEl.textContent = 'Belum ada bulan yang diisi';
+            } else {
+                const readable = activeMonths.map(k => {
+                    const [y, m] = k.split('-');
+                    return `${MONTH_NAMES[parseInt(m, 10) - 1].slice(0, 3)} ${y}`;
+                });
+                labelEl.textContent = `Bulan tercatat: ${readable.join(', ')}`;
+            }
         }
 
         function escapeHtml(text) {
@@ -870,8 +984,9 @@
         function subscribeToPaymentsForCurrentMonth() {
             if (isLocalMode) {
                 const state = loadLocalState();
+                allMonthsPayments = state.payments || {};
                 const monthKey = getMonthKey(selectedYear, selectedMonth);
-                paymentsMap = (state.payments && state.payments[monthKey]) ? state.payments[monthKey] : {};
+                paymentsMap = allMonthsPayments[monthKey] || {};
                 renderAll();
                 return;
             }
@@ -892,6 +1007,21 @@
                 renderAll();
             }, (error) => {
                 console.error("Error fetching payments:", error);
+            });
+        }
+
+        function subscribeToAllPayments() {
+            if (isLocalMode || !currentUser) return;
+            const allPaymentsRef = collection(db, 'artifacts', appId, 'public', 'data', 'kas_payments');
+            onSnapshot(allPaymentsRef, (snapshot) => {
+                const map = {};
+                snapshot.docs.forEach(d => {
+                    map[d.id] = d.data().records || {};
+                });
+                allMonthsPayments = map;
+                renderAll();
+            }, (error) => {
+                console.error("Error fetching all months payments:", error);
             });
         }
 
@@ -989,6 +1119,7 @@
                 if (!state.payments) state.payments = {};
                 state.payments[monthKey] = updatedRecords;
                 saveLocalState(state);
+                allMonthsPayments = state.payments;
                 paymentsMap = updatedRecords;
                 renderAll();
                 showToast(nextKasPaid ? 'Kas ditandai Lunas!' : 'Kas ditandai Belum Bayar');
@@ -1032,6 +1163,7 @@
                 if (!state.payments) state.payments = {};
                 state.payments[monthKey] = updatedRecords;
                 saveLocalState(state);
+                allMonthsPayments = state.payments;
                 paymentsMap = updatedRecords;
                 renderAll();
                 showToast(toastMsg);
@@ -1236,6 +1368,7 @@
                 subscribeToSettings();
                 subscribeToMembers();
                 subscribeToPaymentsForCurrentMonth();
+                subscribeToAllPayments();
             } catch (err) {
                 console.error("Firebase init failed, switching to local mode:", err);
                 isLocalMode = true;
